@@ -1,8 +1,4 @@
-"""
-U-TAE Implementation
-Author: Vivien Sainte Fare Garnot (github/VSainteuf)
-License: MIT
-"""
+"""U-TAE: a U-Net with a lightweight temporal attention encoder."""
 import torch
 import torch.nn as nn
 

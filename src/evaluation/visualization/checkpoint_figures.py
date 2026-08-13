@@ -1,27 +1,32 @@
 """
-Save side-by-side prediction maps for a trained WildfireSpreadTS model.
+src/evaluation/visualization/checkpoint_figures.py
+
+Offline figure generation from a saved checkpoint, for figures built by hand
+rather than as part of a training run. Produces per-sample prediction maps, a
+threshold sweep, a contact sheet, and a large-fire selection.
+
+For the figures generated automatically after training, see
+evaluation/visualization/training_report.py instead.
 
 Supports UTAE and ConvLSTM checkpoints via --model.
 
-Example (UTAE vegetation-only checkpoint):
+Example (UTAE, vegetation feature set):
 
-  cd src
-  python ../scripts/visualize_predictions.py ^
-    --model utae ^
-    --ckpt C:/data/wildfire_runs/checkpoints_utae_vegetation/epoch=46-val_loss=1.7412.ckpt ^
-    --data_dir C:/data/newHDF5Data ^
-    --out_dir C:/data/wildfire_runs/viz_utae_vegetation ^
-    --features_to_keep 0,1,2,3,4,38,39 ^
+  python src/evaluation/visualization/checkpoint_figures.py \\
+    --model utae \\
+    --ckpt YOUR_CKPT_DIR/epoch=46-val_loss=1.7412.ckpt \\
+    --data_dir YOUR_HDF5_DIR \\
+    --out_dir YOUR_OUTPUT_DIR \\
+    --features_to_keep 0,1,2,3,4,38,39 \\
     --n_samples 24
 
-Example (ConvLSTM full-features checkpoint):
+Example (ConvLSTM, all features):
 
-  cd src
-  python ../scripts/visualize_predictions.py ^
-    --model convlstm ^
-    --ckpt C:/data/wildfire_runs/checkpoints_convlstm/last.ckpt ^
-    --data_dir C:/data/newHDF5Data ^
-    --out_dir C:/data/wildfire_runs/viz_convlstm ^
+  python src/evaluation/visualization/checkpoint_figures.py \\
+    --model convlstm \\
+    --ckpt YOUR_CKPT_DIR/last.ckpt \\
+    --data_dir YOUR_HDF5_DIR \\
+    --out_dir YOUR_OUTPUT_DIR \\
     --n_samples 24
 """
 
@@ -38,16 +43,15 @@ import numpy as np
 import torch
 from matplotlib.colors import ListedColormap
 
-# Allow running as `python scripts/visualize_predictions.py` from repo root
-# or `python ../scripts/visualize_predictions.py` from src/.
-REPO_ROOT = Path(__file__).resolve().parents[1]
-SRC_DIR = REPO_ROOT / "src"
+# Runnable from any working directory: put src/ on the path so the imports
+# below resolve the same way they do for train.py.
+SRC_DIR = Path(__file__).resolve().parents[2]
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from dataloader.FireSpreadDataModule import FireSpreadDataModule  # noqa: E402
-from models.UTAELightning import UTAELightning  # noqa: E402
-from models.ConvLSTMLightning import ConvLSTMLightning  # noqa: E402
+from baselines.UTAELightning import UTAELightning  # noqa: E402
+from baselines.ConvLSTMLightning import ConvLSTMLightning  # noqa: E402
 
 # Registry of supported model architectures. Maps the --model choice to its
 # Lightning class. get_pred_and_gt handles doy/cropping internally based on the

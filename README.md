@@ -13,18 +13,22 @@ Five discriminative and one generative, all trained on the same data splits.
 
 | Model | Kind | Implementation | How to run |
 | --- | --- | --- | --- |
-| Logistic Regression | discriminative | `models/LogisticRegression.py` | `cfgs/LogisticRegression/full_run.yaml` |
-| ResNet18 U-Net | discriminative | `models/SMPModel.py` | `cfgs/unet/res18_monotemporal.yaml` |
-| ConvLSTM | discriminative | `models/ConvLSTMLightning.py` | `cfgs/convlstm/full_run.yaml` |
-| UTAE | discriminative | `models/UTAELightning.py` | `cfgs/UTAE/all_features.yaml` |
-| BCE U-Net | discriminative | `generative/unet_bce.py` | `--model unet_bce` |
-| Flow Matching | generative | `generative/flow_matching.py` | `--model flow` |
+| Logistic Regression | discriminative | `baselines/LogisticRegression.py` | `cfgs/LogisticRegression/full_run.yaml` |
+| ResNet18 U-Net | discriminative | `baselines/SMPModel.py` | `cfgs/unet/res18_monotemporal.yaml` |
+| ConvLSTM | discriminative | `baselines/ConvLSTMLightning.py` | `cfgs/convlstm/full_run.yaml` |
+| UTAE | discriminative | `baselines/UTAELightning.py` | `cfgs/UTAE/all_features.yaml` |
+| BCE U-Net | discriminative | `custom_models/unet_bce.py` | `--model unet_bce` |
+| Flow Matching | generative | `custom_models/flow_matching.py` | `--model flow` |
 
-The first four are PyTorch Lightning modules driven by YAML configs through
-`src/train.py`. BCE U-Net and Flow Matching are standalone and run through
-`src/train_generative.py`. BCE U-Net lives under `src/generative/` for
-historical reasons — it is a discriminative segmentation model trained with a
-positive-weighted binary cross-entropy objective, not a generative one.
+The split is by origin, not by model family. `src/baselines/` holds the four
+models inherited from WildfireSpreadTS, which are PyTorch Lightning modules
+driven by YAML configs through `src/train.py`. `src/custom_models/` holds the
+two models introduced by this work, which are plain PyTorch driven by argparse
+through `src/train_custom.py`.
+
+Note that BCE U-Net is discriminative despite sitting in `custom_models/`
+alongside Flow Matching: it is a segmentation U-Net trained with a
+positive-weighted binary cross-entropy objective, not a generative model.
 
 ## Data
 
@@ -115,7 +119,7 @@ and W&B panels as BCE U-Net and Flow Matching.
 ### BCE U-Net and Flow Matching
 
 ```bash
-python src/train_generative.py \
+python src/train_custom.py \
   --model [unet_bce|flow] \
   --data_dir YOUR_HDF5_DIR \
   --ckpt_dir YOUR_CKPT_DIR \
@@ -152,17 +156,26 @@ Two entry points:
 ## Repository layout
 
 ```
-cfgs/                       Model, trainer, data, and sweep configs
-src/train.py                LightningCLI entry point
-src/train_generative.py     Entry point for BCE U-Net and Flow Matching
-src/dataloader/             FireSpreadDataset, datamodule, HDF5 caching/indexing
-src/models/                 Lightning models + prediction visualization
-src/generative/             BCE U-Net and Flow Matching
-src/evaluation/             Unified metric harness and in-training eval callback
-src/preprocess/             GeoTIFF -> HDF5 conversion and indexing
-scripts/                    Checkpoint inspection, standalone visualization
-colab_train.ipynb           End-to-end Colab workflow
+cfgs/                          Model, trainer, data, and sweep configs
+src/train.py                   LightningCLI entry point for the baselines
+src/train_custom.py            Entry point for BCE U-Net and Flow Matching
+src/baselines/                 Models inherited from WildfireSpreadTS
+src/baselines/utae_paps_models/ Vendored third-party code (see its README)
+src/custom_models/             BCE U-Net and Flow Matching
+src/dataloader/                FireSpreadDataset, datamodule, HDF5 caching/indexing
+src/evaluation/                Unified metric harness and in-training eval callback
+src/evaluation/visualization/  Figure generation
+src/preprocess/                GeoTIFF -> HDF5 conversion and indexing
+scripts/                       Checkpoint inspection
+colab_train.ipynb              End-to-end Colab workflow
 ```
+
+The two visualization modules serve different purposes.
+`evaluation/visualization/training_report.py` runs automatically after
+`--do_test=True` and emits the sample grid, precision-recall curve, and score
+histogram to W&B. `evaluation/visualization/checkpoint_figures.py` is a
+standalone CLI for building figures by hand from a saved checkpoint, with
+threshold sweeps and large-fire selections.
 
 ## Logging
 
@@ -186,19 +199,44 @@ WildfireSpreadTS. Run one with `wandb sweep cfgs/unet/wandb_table3.yaml`.
 This repository is a derivative of
 [SebastianGer/WildfireSpreadTS](https://github.com/SebastianGer/WildfireSpreadTS)
 (MIT), the code released with the WildfireSpreadTS dataset. The dataset classes,
-the datamodule, and the Logistic Regression, ResNet18 U-Net, ConvLSTM, and UTAE
-baselines originate there. `src/models/utae_paps_models/` is in turn an
-attributed copy from [utae-paps](https://github.com/VSainteuf/utae-paps) (MIT).
+the datamodule, and everything in `src/baselines/` originate there.
+
+`src/baselines/utae_paps_models/` is vendored third-party code that arrived
+through WildfireSpreadTS from [utae-paps](https://github.com/VSainteuf/utae-paps),
+and in the case of `convlstm.py` from two projects before that. All of it is MIT
+licensed; the full provenance chain and every required copyright notice are
+recorded in that directory's README.
 
 Added for this work:
 
-- `src/generative/` and `src/train_generative.py` — BCE U-Net and Flow Matching.
+- `src/custom_models/` and `src/train_custom.py` — BCE U-Net and Flow Matching.
 - `src/evaluation/` — the unified metric harness that makes all six models
   comparable, plus a callback that runs it periodically during training.
 - `src/dataloader/hdf5_cache.py` and `src/preprocess/BuildHDF5Index.py` — local
   caching and indexing so training works from cloud-mounted datasets.
-- Checkpoint-resume fixes in `ConvLSTMLightning` and `UTAELightning`, and
-  hyperparameter capture fixes in `BaseModel`, for current PyTorch Lightning.
+
+The inherited files are not verbatim copies. Nothing about the model
+architectures or the data pipeline's semantics was changed, so the baselines
+train on the same data and compute the same losses as upstream; the edits are
+compatibility and I/O work:
+
+- `BaseModel`, `ConvLSTMLightning`, `UTAELightning`, `SMPModel` — pass
+  hyperparameters to `save_hyperparameters` explicitly and drop keys that
+  collide on `load_from_checkpoint`, so checkpoints load under current PyTorch
+  Lightning; accept lists where configs can no longer supply `Tuple[int, int]`
+  under current jsonargparse.
+- `FireSpreadDataset` — read HDF5 files through `hdf5_cache` and use the
+  prebuilt timestep index instead of opening every file to count frames.
+- `FireSpreadDataModule` — persistent workers and prefetching, to hide the
+  latency of a cloud-mounted dataset.
+- `CreateHDF5Dataset` — resolve the repo root with `pathlib` rather than by
+  splitting on `"/src"`, which breaks on Windows.
+- `src/train.py` — run the unified evaluation and visualization after testing,
+  make the W&B project and entity overridable by environment variable, and
+  tolerate `wandb.run is None` so runs work with logging disabled.
+
+The vendored third-party code in `src/baselines/utae_paps_models/` is also
+lightly modified; that directory's README lists the changes.
 
 ## Citation
 

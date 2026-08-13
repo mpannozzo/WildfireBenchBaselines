@@ -1,7 +1,4 @@
-"""
-Taken from https://github.com/TUM-LMF/MTLCC-pytorch/blob/master/src/models/convlstm/convlstm.py
-authors: TUM-LMF
-"""
+"""ConvLSTM cells and multi-layer wrappers."""
 import torch.nn as nn
 from torch.autograd import Variable
 import torch

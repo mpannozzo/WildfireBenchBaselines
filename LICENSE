@@ -5,10 +5,11 @@ Copyright (c) 2026 Marco Pannozzo
 
 This project is derived from WildfireSpreadTS
 (https://github.com/SebastianGer/WildfireSpreadTS), released under the MIT
-License by Sebastian Gerard. Portions of src/models/utae_paps_models/ are
-derived from utae-paps (https://github.com/VSainteuf/utae-paps), Copyright (c)
-2021 Vivien Sainte Fare Garnot, also released under the MIT License. See
-src/models/utae_paps_models/README.md for that notice.
+License by Sebastian Gerard. src/baselines/utae_paps_models/ is vendored
+third-party code derived from utae-paps
+(https://github.com/VSainteuf/utae-paps) and, for convlstm.py, from
+MTLCC-pytorch and ConvLSTM_pytorch before that. All are MIT licensed; see
+src/baselines/utae_paps_models/README.md for the full chain and notices.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
